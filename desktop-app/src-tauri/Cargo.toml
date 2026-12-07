@@ -1,8 +1,8 @@
 [package]
 name = "piramida-prava"
 version = "1.0.0"
-description = "Пирамида права (общая часть) — офлайн десктоп-клиент на Tauri v2"
-authors = ["Пирамида права"]
+description = "Piramida prava (General Part) - offline desktop app on Tauri v2"
+authors = ["Piramida Prava"]
 edition = "2021"
 
 [lib]

@@ -23,7 +23,7 @@ jobs:
         include:
           - name: windows
             os: windows-latest
-            args: ''
+            args: '--bundles nsis,msi'
             rust_targets: ''
             artifact_name: piramida-prava-windows
           - name: macos-universal
@@ -33,7 +33,7 @@ jobs:
             artifact_name: piramida-prava-macos-universal
           - name: linux
             os: ubuntu-22.04
-            args: ''
+            args: '--bundles deb,appimage'
             rust_targets: ''
             artifact_name: piramida-prava-linux
 
@@ -84,6 +84,8 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NO_STRIP: 'true'
+          APPIMAGE_EXTRACT_AND_RUN: '1'
         with:
           projectPath: desktop-app
           args: ${{ matrix.args }}
