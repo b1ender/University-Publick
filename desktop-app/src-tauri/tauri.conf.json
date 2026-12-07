@@ -5,7 +5,7 @@
   "identifier": "ru.law.pyramid",
   "build": {
     "beforeBuildCommand": "npm run build:bridge",
-    "frontendDist": "../game-core"
+    "frontendDist": "../../game-core"
   },
   "app": {
     "withGlobalTauri": true,
