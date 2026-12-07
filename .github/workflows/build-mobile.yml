@@ -34,8 +34,11 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Prepare Android SDK 35
+        run: |
+          SDKMGR="$(ls -1 "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)"
+          yes | "$SDKMGR" --licenses >/dev/null || true
+          "$SDKMGR" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Install Capacitor dependencies and sync Android
         working-directory: mobile-app
@@ -100,16 +103,6 @@ jobs:
           path: dist/PiramidaPrava-android.apk
           if-no-files-found: error
 
-      - name: Publish Android APK to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.0' }}
-          name: 'Пирамида права (общая часть) — Установщики для всех платформ'
-          draft: false
-          prerelease: false
-          files: dist/PiramidaPrava-android.apk
-
   build-ios:
     name: iPhone Unsigned IPA
     runs-on: macos-latest
@@ -153,12 +146,22 @@ jobs:
           path: dist/PiramidaPrava-ios.ipa
           if-no-files-found: error
 
-      - name: Publish iOS IPA to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true
+  publish-mobile-release:
+    needs: [build-android, build-ios]
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download mobile artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: all-dist
+          merge-multiple: true
+
+      - name: Publish Mobile Releases to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.0' }}
           name: 'Пирамида права (общая часть) — Установщики для всех платформ'
           draft: false
           prerelease: false
-          files: dist/PiramidaPrava-ios.ipa
+          files: all-dist/*
