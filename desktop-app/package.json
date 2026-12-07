@@ -1,0 +1,20 @@
+{
+  "name": "piramida-prava-desktop",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Tauri v2 desktop wrapper for Пирамида права (общая часть)",
+  "type": "module",
+  "scripts": {
+    "build:bridge": "esbuild bridge-src/index.js --bundle --format=iife --minify --target=es2020 --outfile=../game-core/tauri-bridge.js",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.0.0",
+    "@tauri-apps/plugin-dialog": "^2.0.0",
+    "@tauri-apps/plugin-fs": "^2.0.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0",
+    "esbuild": "^0.25.0"
+  }
+}

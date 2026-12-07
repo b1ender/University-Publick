@@ -1,0 +1,137 @@
+name: Build Desktop (Windows + macOS + Linux)
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Опубликовать готовые установщики в GitHub Releases (прямые ссылки скачивания)'
+        required: false
+        default: true
+        type: boolean
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows
+            os: windows-latest
+            args: ''
+            rust_targets: ''
+            artifact_name: piramida-prava-windows
+          - name: macos-universal
+            os: macos-latest
+            args: '--target universal-apple-darwin'
+            rust_targets: 'aarch64-apple-darwin,x86_64-apple-darwin'
+            artifact_name: piramida-prava-macos-universal
+          - name: linux
+            os: ubuntu-22.04
+            args: ''
+            rust_targets: ''
+            artifact_name: piramida-prava-linux
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux system dependencies (Tauri v2)
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            file \
+            libssl-dev \
+            libxdo-dev \
+            build-essential \
+            curl \
+            wget
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_targets }}
+
+      - name: Rust cargo cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './desktop-app/src-tauri -> target'
+
+      - name: Install dependencies and build tauri-bridge.js
+        working-directory: desktop-app
+        run: |
+          npm install
+          npm run build:bridge
+
+      - name: Build Tauri v2 Desktop App
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: desktop-app
+          args: ${{ matrix.args }}
+
+      - name: Prepare clean Windows installer filenames
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $exe = Get-ChildItem "desktop-app/src-tauri/target/release/bundle/nsis/*.exe" | Select-Object -First 1
+          $msi = Get-ChildItem "desktop-app/src-tauri/target/release/bundle/msi/*.msi" | Select-Object -First 1
+          if ($exe) { Copy-Item $exe.FullName "dist/PiramidaPrava-windows-setup.exe" }
+          if ($msi) { Copy-Item $msi.FullName "dist/PiramidaPrava-windows.msi" }
+
+      - name: Ad-hoc sign macOS app and prepare clean filenames
+        if: matrix.os == 'macos-latest'
+        run: |
+          mkdir -p dist
+          cd desktop-app/src-tauri/target/universal-apple-darwin/release/bundle
+          for app in macos/*.app; do
+            codesign --force --deep --sign - "$app"
+            ditto -c -k --sequesterRsrc --keepParent "$app" "../../../../../../dist/PiramidaPrava-macos-universal.app.zip"
+          done
+          for dmg in dmg/*.dmg; do
+            cp "$dmg" "../../../../../../dist/PiramidaPrava-macos-universal.dmg"
+          done
+
+      - name: Prepare clean Linux installer filenames
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          mkdir -p dist
+          cp desktop-app/src-tauri/target/release/bundle/appimage/*.AppImage dist/PiramidaPrava-linux.AppImage
+          cp desktop-app/src-tauri/target/release/bundle/deb/*.deb dist/PiramidaPrava-linux.deb
+          chmod +x dist/PiramidaPrava-linux.AppImage
+
+      - name: Upload Desktop Installers Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publish Desktop Installers to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.0' }}
+          name: 'Пирамида права (общая часть) — Установщики для всех платформ'
+          draft: false
+          prerelease: false
+          files: dist/*

@@ -1,0 +1,164 @@
+name: Build Mobile (Android APK + iPhone IPA)
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Опубликовать готовые APK и IPA в GitHub Releases (прямые ссылки скачивания)'
+        required: false
+        default: true
+        type: boolean
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    name: Android Signed APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Capacitor dependencies and sync Android
+        working-directory: mobile-app
+        run: |
+          npm install
+          npx cap sync android
+
+      - name: Build and Sign Release APK
+        working-directory: mobile-app/android
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+          mkdir -p ../../dist
+          BUILD_TOOLS_DIR="$(ls -1d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)"
+
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KS_PASS" ] && [ -n "$KEY_ALIAS" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > release.keystore
+            ACTUAL_KS_PASS="$KS_PASS"
+            ACTUAL_ALIAS="$KEY_ALIAS"
+            ACTUAL_KEY_PASS="${KEY_PASS:-$KS_PASS}"
+          else
+            ACTUAL_KS_PASS="piramida123"
+            ACTUAL_ALIAS="piramida"
+            ACTUAL_KEY_PASS="piramida123"
+            keytool -genkeypair -v \
+              -keystore release.keystore \
+              -storetype PKCS12 \
+              -alias "$ACTUAL_ALIAS" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "$ACTUAL_KS_PASS" \
+              -keypass "$ACTUAL_KEY_PASS" \
+              -dname "CN=Piramida Prava, OU=Education, O=Academy, L=RU, ST=RU, C=RU"
+          fi
+
+          "$BUILD_TOOLS_DIR/zipalign" -v -p 4 \
+            app/build/outputs/apk/release/app-release-unsigned.apk \
+            app-release-aligned.apk
+
+          "$BUILD_TOOLS_DIR/apksigner" sign \
+            --ks release.keystore \
+            --ks-key-alias "$ACTUAL_ALIAS" \
+            --ks-pass "pass:$ACTUAL_KS_PASS" \
+            --key-pass "pass:$ACTUAL_KEY_PASS" \
+            --out ../../dist/PiramidaPrava-android.apk \
+            app-release-aligned.apk
+
+          "$BUILD_TOOLS_DIR/apksigner" verify ../../dist/PiramidaPrava-android.apk
+          rm -f release.keystore app-release-aligned.apk
+
+      - name: Upload Android APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: piramida-prava-android-apk
+          path: dist/PiramidaPrava-android.apk
+          if-no-files-found: error
+
+      - name: Publish Android APK to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.0' }}
+          name: 'Пирамида права (общая часть) — Установщики для всех платформ'
+          draft: false
+          prerelease: false
+          files: dist/PiramidaPrava-android.apk
+
+  build-ios:
+    name: iPhone Unsigned IPA
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Capacitor dependencies and sync iOS (with CocoaPods)
+        working-directory: mobile-app
+        run: |
+          npm install
+          npx cap sync ios
+
+      - name: Build iOS App and Package IPA
+        working-directory: mobile-app/ios/App
+        run: |
+          xcodebuild -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+          mkdir -p Payload ../../../dist
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          ditto -c -k --sequesterRsrc --keepParent Payload ../../../dist/PiramidaPrava-ios.ipa
+          rm -rf Payload
+
+      - name: Upload iOS IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: piramida-prava-ios-ipa
+          path: dist/PiramidaPrava-ios.ipa
+          if-no-files-found: error
+
+      - name: Publish iOS IPA to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.0' }}
+          name: 'Пирамида права (общая часть) — Установщики для всех платформ'
+          draft: false
+          prerelease: false
+          files: dist/PiramidaPrava-ios.ipa

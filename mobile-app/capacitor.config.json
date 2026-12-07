@@ -1,0 +1,19 @@
+{
+  "appId": "ru.law.pyramid",
+  "appName": "Пирамида права",
+  "webDir": "../game-core",
+  "backgroundColor": "#0c1a3f",
+  "plugins": {
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#112a58",
+      "overlaysWebView": false
+    },
+    "SplashScreen": {
+      "backgroundColor": "#112a58",
+      "launchShowDuration": 1200,
+      "launchAutoHide": true,
+      "showSpinner": false
+    }
+  }
+}

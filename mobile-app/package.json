@@ -1,0 +1,30 @@
+{
+  "name": "piramida-prava-mobile",
+  "version": "1.0.0",
+  "description": "Нативная офлайн-обёртка Capacitor (iOS + Android) для игры «Пирамида права»",
+  "private": true,
+  "scripts": {
+    "cap:sync": "cap sync",
+    "cap:sync:android": "cap sync android",
+    "cap:sync:ios": "cap sync ios",
+    "cap:copy": "cap copy",
+    "cap:assets": "capacitor-assets generate --ios --android --iconBackgroundColor '#0c1a3f' --iconBackgroundColorDark '#0c1a3f' --splashBackgroundColor '#112a58' --splashBackgroundColorDark '#112a58'"
+  },
+  "dependencies": {
+    "@capacitor-community/keep-awake": "^7.0.0",
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/cli": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/filesystem": "^7.0.0",
+    "@capacitor/ios": "^7.0.0",
+    "@capacitor/share": "^7.0.0",
+    "@capacitor/splash-screen": "^7.0.0",
+    "@capacitor/status-bar": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5"
+  },
+  "overrides": {
+    "sharp": "^0.33.5"
+  }
+}

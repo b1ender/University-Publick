@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#112a58">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Пирамида права">
+<title>Установить «Пирамида права (общая часть)»</title>
+<style>
+:root{color-scheme:dark;--bg:#0c1a3f;--panel:#173663;--line:#4e70a9;--text:#f7fbff;--muted:#d0e1fc;--cyan:#78fff3;--gold:#ffdf78}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:radial-gradient(ellipse at 80% 0%,#335fa355,transparent 50%),linear-gradient(160deg,#112657 0%,#0c1a3f 100%);color:var(--text);line-height:1.5;padding:calc(20px + env(safe-area-inset-top,0px)) 16px calc(44px + env(safe-area-inset-bottom,0px))}
+.shell{max-width:860px;margin:0 auto}
+.head{display:flex;align-items:center;gap:18px;margin-bottom:22px}
+.head img{width:76px;height:76px;border-radius:18px;border:1px solid #6f96d1;box-shadow:0 10px 26px #040d2688;flex:none}
+.eyebrow{font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--cyan)}
+h1{margin:4px 0 0;font-size:clamp(24px,4.5vw,38px);line-height:1.12;letter-spacing:-.03em}
+h2{margin:0 0 8px;font-size:clamp(20px,3vw,26px)}
+h3{margin:0 0 6px;font-size:18px}
+p{margin:0}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+.card{background:linear-gradient(145deg,#1c3d72,#162a54);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,3vw,28px);box-shadow:0 14px 36px #030a2466;margin-bottom:18px}
+.card.featured{border:2px solid var(--gold);box-shadow:0 14px 40px #030a2488,0 0 0 3px #ffdf7822}
+.badge{display:inline-block;padding:4px 11px;border-radius:999px;background:#27538c;color:#e8f3ff;font-size:13px;font-weight:750;margin-bottom:10px}
+.btns{display:flex;flex-wrap:wrap;gap:11px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:12px 20px;border-radius:14px;font:inherit;font-weight:800;text-decoration:none;cursor:pointer;border:0;text-align:center}
+.btn.primary{background:linear-gradient(105deg,#ffdf78,#ffbc56);color:#15223e;box-shadow:0 4px 0 #a9732b}
+.btn.secondary{background:#244b87;border:1px solid #7098cd;color:var(--text)}
+.btn.ghost{background:transparent;border:1px solid #5f82b8;color:var(--muted)}
+.steps{margin-top:14px;padding:14px 16px;border-radius:14px;background:#10254b;border:1px solid #496fa8;font-size:15px}
+.steps ol{margin:6px 0 0;padding-left:20px}
+.steps li{margin:4px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:13px;margin-top:14px}
+.pbox{padding:16px;border-radius:16px;background:#132952;border:1px solid #466ba3;display:flex;flex-direction:column;justify-content:space-between;gap:12px}
+.pbox .links{display:flex;flex-wrap:wrap;gap:8px}
+.pbox a{font-size:14px;padding:8px 13px;min-height:38px}
+.topbar-actions{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+code{background:#0d1e3f;padding:2px 7px;border-radius:6px;font-size:13px;color:var(--cyan)}
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="topbar-actions">
+    <span class="eyebrow">Официальная страница установки • 100% Офлайн</span>
+    <button class="btn ghost" style="min-height:38px;padding:7px 14px;font-size:14px" id="copyBtn" type="button">Скопировать ссылку</button>
+  </div>
+
+  <header class="head">
+    <img src="./icon-192.png" alt="Пирамида права">
+    <div>
+      <div class="eyebrow">Общая часть УК РФ • 19 глав + финальное дело</div>
+      <h1>Пирамида права</h1>
+      <p class="muted small" style="margin-top:4px">Работает полностью без интернета на iPhone, Android, Windows, macOS и Linux</p>
+    </div>
+  </header>
+
+  <section class="card featured" id="recommendedCard"></section>
+
+  <section class="card">
+    <h2>Все платформы (5 ОС)</h2>
+    <p class="muted small">Выберите нужный вариант, если скачиваете установщик для другого устройства:</p>
+    <div class="grid" id="allPlatforms"></div>
+  </section>
+</div>
+
+<script>'use strict';
+(() => {
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+
+  let deferredPrompt = null;
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferredPrompt = e;
+    render();
+  });
+
+  function detectRepo() {
+    const q = new URLSearchParams(location.search).get('repo');
+    if (q && /^[\w.-]+\/[\w.-]+$/.test(q)) return q;
+    if (location.hostname.endsWith('.github.io')) {
+      const owner = location.hostname.replace(/\.github\.io$/, '');
+      const repo = location.pathname.split('/').filter(Boolean)[0];
+      if (owner && repo && repo !== 'install.html') return `${owner}/${repo}`;
+    }
+    return null;
+  }
+
+  const repo = detectRepo();
+  const dl = file => repo ? `https://github.com/${repo}/releases/latest/download/${file}` : `./${file}`;
+
+  function detectOS() {
+    const ua = navigator.userAgent || '';
+    const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (isIOS) return 'ios';
+    if (/Android/i.test(ua)) return 'android';
+    if (/Win/i.test(ua)) return 'windows';
+    if (/Mac/i.test(ua)) return 'macos';
+    if (/Linux/i.test(ua)) return 'linux';
+    return 'web';
+  }
+
+  window.triggerPWA = async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice.catch(() => {});
+      deferredPrompt = null;
+      render();
+    } else {
+      location.href = './index.html';
+    }
+  };
+
+  function render() {
+    const os = detectOS();
+    const rec = document.getElementById('recommendedCard');
+    const ipaUrl = dl('PiramidaPrava-ios.ipa');
+
+    if (os === 'ios') {
+      rec.innerHTML = `
+        <span class="badge">Рекомендуется для вашего iPhone / iPad</span>
+        <h2>Установка за 5 секунд без сертификатов и ПК</h2>
+        <p class="muted">Добавьте игру на экран «Домой» — она появится среди приложений с иконкой, откроется во весь экран без рамок браузера и будет работать <b>100% без интернета</b> (не слетает через 7 дней).</p>
+        <div class="steps">
+          <b>Как установить в 2 нажатия в Safari:</b>
+          <ol>
+            <li>Нажмите кнопку <b>«Поделиться»</b> (квадрат со стрелкой вверх в панели Safari).</li>
+            <li>Прокрутите меню вниз и выберите <b>«На экран "Домой"»</b> → <b>«Добавить»</b>.</li>
+          </ol>
+        </div>
+        <div class="btns">
+          <a class="btn primary" href="./index.html">Открыть игру прямо сейчас →</a>
+          ${repo ? `<a class="btn secondary" href="sidestore://install?url=${encodeURIComponent(ipaUrl)}">В 1 тап через SideStore</a>` : ''}
+          <a class="btn ghost" href="${ipaUrl}">Скачать .ipa (Feather / AltStore)</a>
+        </div>`;
+    } else if (os === 'android') {
+      rec.innerHTML = `
+        <span class="badge">Рекомендуется для вашего Android</span>
+        <h2>Установить приложение на Android</h2>
+        <p class="muted">Скачайте готовый подписанный APK-файл или установите приложение в 1 клик прямо из браузера.</p>
+        <div class="btns">
+          <a class="btn primary" href="${dl('PiramidaPrava-android.apk')}">↓ Скачать Android (.apk)</a>
+          <button class="btn secondary" type="button" onclick="triggerPWA()">${deferredPrompt ? 'Установить в 1 клик (без APK)' : 'Открыть веб-версию →'}</button>
+        </div>`;
+    } else if (os === 'windows') {
+      rec.innerHTML = `
+        <span class="badge">Рекомендуется для вашего ПК (Windows)</span>
+        <h2>Скачать для Windows 10 / 11</h2>
+        <p class="muted">Стандартный мастер установки с ярлыком на рабочем столе и полной работой без интернета.</p>
+        <div class="btns">
+          <a class="btn primary" href="${dl('PiramidaPrava-windows-setup.exe')}">↓ Скачать установщик Windows (.exe)</a>
+          <button class="btn secondary" type="button" onclick="triggerPWA()">${deferredPrompt ? 'Установить веб-приложение в 1 клик' : 'Запустить в браузере →'}</button>
+        </div>`;
+    } else if (os === 'macos') {
+      rec.innerHTML = `
+        <span class="badge">Рекомендуется для вашего Mac</span>
+        <h2>Скачать для macOS (Apple Silicon и Intel)</h2>
+        <p class="muted">Универсальный образ <code>.dmg</code>. Перетащите иконку в папку «Программы».</p>
+        <div class="steps small">
+          <b>Подсказка для первого запуска на Mac:</b> если система предупредит о неопознанном разработчике, кликните по программе в папке «Программы» <b>правой кнопкой мыши → «Открыть»</b>.
+        </div>
+        <div class="btns">
+          <a class="btn primary" href="${dl('PiramidaPrava-macos-universal.dmg')}">↓ Скачать для macOS (.dmg)</a>
+          <button class="btn secondary" type="button" onclick="triggerPWA()">${deferredPrompt ? 'Установить веб-приложение в 1 клик' : 'Запустить в браузере →'}</button>
+        </div>`;
+    } else if (os === 'linux') {
+      rec.innerHTML = `
+        <span class="badge">Рекомендуется для Linux</span>
+        <h2>Скачать для Linux (AppImage / Ubuntu / Debian)</h2>
+        <p class="muted"><code>.AppImage</code> запускается сразу без установки и прав администратора.</p>
+        <div class="btns">
+          <a class="btn primary" href="${dl('PiramidaPrava-linux.AppImage')}">↓ Скачать .AppImage</a>
+          <a class="btn secondary" href="${dl('PiramidaPrava-linux.deb')}">↓ Скачать .deb</a>
+          <a class="btn ghost" href="./index.html">Открыть в браузере →</a>
+        </div>`;
+    } else {
+      rec.innerHTML = `
+        <span class="badge">Быстрый старт</span>
+        <h2>Запустить или установить «Пирамида права»</h2>
+        <p class="muted">Работает офлайн на всех устройствах.</p>
+        <div class="btns">
+          <a class="btn primary" href="./index.html">Открыть игру →</a>
+        </div>`;
+    }
+
+    document.getElementById('allPlatforms').innerHTML = [
+      ['iPhone и iPad (iOS)', 'Бесплатно через Safari («На экран Домой») или .ipa для SideStore / Feather', [
+        ['Открыть для Safari', './index.html', 'secondary'],
+        ['.ipa', ipaUrl, 'ghost']
+      ]],
+      ['Android', 'Готовый подписанный APK (Android 6.0+)', [
+        ['Скачать .apk', dl('PiramidaPrava-android.apk'), 'secondary']
+      ]],
+      ['Windows 10 / 11', 'Установщик NSIS (.exe) и пакет MSI', [
+        ['Скачать .exe', dl('PiramidaPrava-windows-setup.exe'), 'secondary'],
+        ['.msi', dl('PiramidaPrava-windows.msi'), 'ghost']
+      ]],
+      ['macOS (M1–M4 + Intel)', 'Universal DMG и архив .app.zip', [
+        ['Скачать .dmg', dl('PiramidaPrava-macos-universal.dmg'), 'secondary'],
+        ['.app.zip', dl('PiramidaPrava-macos-universal.app.zip'), 'ghost']
+      ]],
+      ['Linux', 'Самодостаточный AppImage и пакет Debian/Ubuntu', [
+        ['.AppImage', dl('PiramidaPrava-linux.AppImage'), 'secondary'],
+        ['.deb', dl('PiramidaPrava-linux.deb'), 'ghost']
+      ]],
+      ['Офлайн Веб-версия (PWA)', 'Мгновенный запуск в любом современном браузере', [
+        ['Запустить игру →', './index.html', 'secondary']
+      ]]
+    ].map(([title, desc, links]) => `
+      <div class="pbox">
+        <div><h3>${title}</h3><p class="small muted">${desc}</p></div>
+        <div class="links">${links.map(([label, href, cls]) => `<a class="btn ${cls}" href="${href}">${label}</a>`).join('')}</div>
+      </div>`).join('');
+  }
+
+  document.getElementById('copyBtn').addEventListener('click', async function () {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      this.textContent = '✓ Ссылка скопирована';
+      setTimeout(() => { this.textContent = 'Скопировать ссылку'; }, 2200);
+    } catch (_) {}
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
